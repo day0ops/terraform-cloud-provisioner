@@ -5,6 +5,19 @@ module "defaults" {
 locals {
   dns_enabled      = var.enable_dns
   dns_child_domain = local.dns_enabled ? "${var.dns_child_zone_name}.${var.dns_parent_domain}" : ""
+
+  # Peered VPCs cannot overlap. Without peering every cluster keeps the same block.
+  vpc_cidr_blocks = [
+    for i in range(var.eks_cluster_count) : cidrsubnet("10.0.0.0/8", 8, var.enable_vpc_peering ? i : 0)
+  ]
+
+  vpc_peering_enabled = var.enable_vpc_peering && var.eks_cluster_count > 1
+
+  # One connection per unordered pair, keyed "<lower index>-<higher index>"
+  vpc_peering_pairs = local.vpc_peering_enabled ? {
+    for pair in setproduct(range(var.eks_cluster_count), range(var.eks_cluster_count)) :
+    "${pair[0]}-${pair[1]}" => { requester = pair[0], accepter = pair[1] } if pair[0] < pair[1]
+  } : {}
 }
 
 # One shared child zone for the entire environment (not per-cluster)
@@ -45,6 +58,7 @@ module "eks" {
   eks_node_type      = var.eks_node_type
   eks_subnets        = var.eks_subnets
   eks_private_nodes  = var.eks_private_nodes
+  eks_cidr_block     = local.vpc_cidr_blocks[count.index]
   kubernetes_version = coalesce(var.kubernetes_version, module.defaults.kubernetes_version)
 
   enable_node_sleep_schedule = var.enable_node_sleep_schedule
@@ -62,6 +76,53 @@ module "eks" {
   purpose = var.purpose
 
   enable_dns = var.enable_dns
+}
+
+# ----------------------------------------------------------------------------------
+# VPC peering – private node-to-node connectivity between all clusters
+# ----------------------------------------------------------------------------------
+
+resource "aws_vpc_peering_connection" "eks" {
+  for_each = local.vpc_peering_pairs
+
+  vpc_id      = module.eks[each.value.requester].vpc_id
+  peer_vpc_id = module.eks[each.value.accepter].vpc_id
+  auto_accept = true
+
+  tags = {
+    Name         = format("%v-%v-%v", var.owner, var.eks_cluster_name, each.key)
+    "created-by" = var.owner
+    "team"       = var.team
+    "purpose"    = var.purpose
+    "managed-by" = "terraform"
+  }
+}
+
+resource "aws_route" "eks_peer" {
+  for_each = merge([
+    for key, pair in local.vpc_peering_pairs : merge([
+      for table in ["public", "private"] : {
+        "${pair.requester}-${pair.accepter}-${table}" = { from = pair.requester, to = pair.accepter, table = table, peering = key }
+        "${pair.accepter}-${pair.requester}-${table}" = { from = pair.accepter, to = pair.requester, table = table, peering = key }
+      }
+    ]...)
+  ]...)
+
+  route_table_id            = module.eks[each.value.from].route_table_ids[each.value.table]
+  destination_cidr_block    = local.vpc_cidr_blocks[each.value.to]
+  vpc_peering_connection_id = aws_vpc_peering_connection.eks[each.value.peering].id
+}
+
+resource "aws_security_group_rule" "eks_worker_allow_peer_nodeports" {
+  count = local.vpc_peering_enabled ? var.eks_cluster_count : 0
+
+  description       = "Allow NodePort traffic from peered cluster VPCs"
+  type              = "ingress"
+  protocol          = "tcp"
+  from_port         = 30000
+  to_port           = 32767
+  cidr_blocks       = [for i, cidr in local.vpc_cidr_blocks : cidr if i != count.index]
+  security_group_id = module.eks[count.index].worker_security_group_id
 }
 
 # ----------------------------------------------------------------------------------

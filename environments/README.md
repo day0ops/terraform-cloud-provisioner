@@ -57,6 +57,16 @@ Sample variable files live in `examples/`. Use the one that matches your target 
 
 Each example covers required variables and shows optional ones as comments. Copy the relevant file, edit values, then pass it with `-var-file=my.tfvars`.
 
+## EKS VPC peering
+
+Set `enable_vpc_peering = true` in the `eks` environment to connect the VPCs of all its clusters, for example for Istio multicluster peering over NodePorts. It is off by default.
+
+- Each cluster gets its own VPC CIDR block: `10.0.0.0/16`, `10.1.0.0/16`, and so on.
+- Every pair of VPCs is peered, with routes in the public and private route tables.
+- Worker nodes accept NodePort traffic (TCP 30000-32767) from the other clusters' VPCs only.
+
+Toggling it on existing clusters changes their CIDR blocks, which replaces them. Set it before the first apply.
+
 ## Node sleep schedule
 
 **What it does:** Automatically scale EKS worker nodes to zero on a recurring schedule (e.g. after hours or weekends) to save EC2 compute cost, then scale back up at a specified time. The schedule is implemented via Terraform-managed `aws_autoscaling_schedule` resources (`eks_worker_sleep` and `eks_worker_wake`) that act directly on the worker Auto Scaling Group. Use the on-demand script below to manually sleep/wake a cluster outside the schedule.

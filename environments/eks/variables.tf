@@ -93,6 +93,12 @@ variable "eks_subnets" {
   default     = 2
 }
 
+variable "enable_vpc_peering" {
+  description = "Peer the VPCs of all clusters so nodes can reach each other on their private IPs. Gives each cluster its own CIDR block (10.0.0.0/16, 10.1.0.0/16, ...), so toggling it on existing clusters replaces them"
+  type        = bool
+  default     = false
+}
+
 # -- Node sleep schedule
 
 variable "enable_node_sleep_schedule" {

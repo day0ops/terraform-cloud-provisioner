@@ -33,6 +33,14 @@ output "public_subnet_ids" {
   description = "Public subnet IDs (worker nodes live here unless eks_private_nodes is true)"
 }
 
+output "route_table_ids" {
+  value = {
+    public  = try(aws_route_table.eks_rt[0].id, null)
+    private = try(aws_route_table.eks_private_rt[0].id, null)
+  }
+  description = "Public and private route table IDs (for cross-VPC routing)"
+}
+
 output "worker_security_group_id" {
   value       = try(aws_security_group.eks_worker_sec_group[0].id, null)
   description = "Worker node security group ID"

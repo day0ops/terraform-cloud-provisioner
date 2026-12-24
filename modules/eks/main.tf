@@ -165,6 +165,11 @@ resource "aws_route_table" "eks_rt" {
   }
 
   tags = local.tags
+
+  # Callers add routes with aws_route, which conflicts with managing inline routes after creation
+  lifecycle {
+    ignore_changes = [route]
+  }
 }
 
 resource "aws_route_table_association" "eks_rt_assoc" {
@@ -184,6 +189,11 @@ resource "aws_route_table" "eks_private_rt" {
   }
 
   tags = local.tags
+
+  # Callers add routes with aws_route, which conflicts with managing inline routes after creation
+  lifecycle {
+    ignore_changes = [route]
+  }
 }
 
 resource "aws_route_table_association" "eks_private_rt_assoc" {
