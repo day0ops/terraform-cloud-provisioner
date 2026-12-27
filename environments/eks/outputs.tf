@@ -58,6 +58,11 @@ output "eks_workload_storage_bucket" {
   description = "Workload storage bucket URIs, per cluster (null where not enabled)"
 }
 
+output "eks_workload_storage_bucket_region" {
+  value       = [for m in module.eks[*] : m.workload_storage_bucket_region]
+  description = "Workload storage bucket regions, per cluster (null where not enabled)"
+}
+
 output "eks_workload_storage_identity_annotation_key" {
   value       = [for m in module.eks[*] : m.workload_storage_identity_annotation_key]
   description = "Workload storage KSA annotation keys, per cluster (null where not enabled)"
