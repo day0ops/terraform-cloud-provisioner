@@ -61,6 +61,11 @@ output "workload_storage_bucket" {
   description = "Workload storage bucket URI (s3://...), null if not enabled"
 }
 
+output "workload_storage_bucket_region" {
+  value       = try(aws_s3_bucket.workload_storage[0].region, null)
+  description = "AWS region of the workload storage bucket, null if not enabled"
+}
+
 output "workload_storage_identity_annotation_key" {
   value       = try(aws_iam_role.workload_storage_role[0].arn, null) != null ? "eks.amazonaws.com/role-arn" : null
   description = "Kubernetes ServiceAccount annotation key for IRSA, null if not enabled"

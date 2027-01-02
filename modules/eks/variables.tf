@@ -22,6 +22,12 @@ variable "workload_storage_ksa_name" {
   default     = []
 }
 
+variable "workload_storage_region" {
+  description = "AWS region of the workload storage bucket, for clients that do not know the cluster's region yet (Default: the cluster's region)"
+  type        = string
+  default     = null
+}
+
 variable "workload_storage_force_destroy" {
   description = "Allow Terraform to delete the workload storage bucket even if it still contains objects (Default: `false`)"
   type        = bool
